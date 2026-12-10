@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="XVI">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preload" href="assets/background.webp" as="image">
+<link rel="preload" href="fonts/KaTeX_Fraktur-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<title>XVI — The Sixteen Watches</title>
+<style>
+@font-face{font-family:"Fraktur";src:url("fonts/KaTeX_Fraktur-Bold.woff2") format("woff2");font-weight:700;font-display:block}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;overscroll-behavior:none;touch-action:manipulation}
+body{position:fixed;inset:0;display:flex;justify-content:center;align-items:center;padding:var(--pt,0px) 0 var(--pb,0px)}
+
+/* The stage keeps the artwork's exact 852:1846 proportions. Everything inside is positioned in
+   percentages of the stage, so overlays and image can never drift apart. */
+#stage{
+  position:relative;flex:none;
+  width:var(--sw,100vw);height:var(--sh,100dvh);
+  container-type:inline-size;
+  background:#000 url("assets/background.webp") center/100% 100% no-repeat;
+  contain:layout paint;
+}
+.abs{position:absolute}
+
+/* ---------- per-window layers ---------- */
+.win{position:absolute;pointer-events:none}
+.halo{position:absolute;inset:0;opacity:0;mix-blend-mode:screen;will-change:opacity}
+.halo.g{background:radial-gradient(ellipse 50% 50% at 50% 50%,rgba(0,255,110,.62) 0%,rgba(0,200,90,.30) 38%,rgba(0,120,50,.10) 66%,transparent 100%)}
+.halo.r{background:radial-gradient(ellipse 50% 50% at 50% 50%,rgba(255,24,40,.52) 0%,rgba(190,10,26,.24) 38%,rgba(110,0,14,.08) 66%,transparent 100%)}
+
+.bar{position:absolute;overflow:hidden;border-radius:1.2cqw;background:linear-gradient(90deg,#050506,#0c0c0e 45%,#060607);
+  box-shadow:inset 0 0 .8cqw #000,inset 0 .6cqw 1.2cqw rgba(0,0,0,.9)}
+.fill{position:absolute;inset:0;transform:translate3d(0,100%,0);will-change:transform;
+  background:linear-gradient(180deg,#ff3a49 0%,#f0182b 12%,#d4101f 55%,#a30a16 100%)}
+.fill::before{content:"";position:absolute;left:0;right:0;top:0;height:.7cqw;background:linear-gradient(180deg,rgba(255,170,175,.85),rgba(255,70,85,0))}
+.fill::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(255,255,255,.18),rgba(255,255,255,0) 30%,rgba(0,0,0,.25) 100%)}
+.lit{position:absolute;inset:0;opacity:0;will-change:opacity;pointer-events:none;background:linear-gradient(180deg,#0b6a3a,#04b85a 50%,#029a48)}
+.tint{position:absolute;inset:0;opacity:0;will-change:opacity;pointer-events:none;z-index:2}
+.tint.g{background:linear-gradient(180deg,#3dff95,#00e86a 40%,#00b84e)}
+.tint.g{mix-blend-mode:normal}
+.tint.hot{background:linear-gradient(180deg,#ff6a74,#ff1f33 50%,#e0102a)}
+/* the bar layer is clipped; the glow around the bar lives on its own wrapper so it can leak outside */
+.barwrap{position:absolute}
+.barglow{position:absolute;inset:-.5cqw;border-radius:1.6cqw;opacity:0;will-change:opacity;pointer-events:none}
+.barglow.r{box-shadow:0 0 1.1cqw .2cqw rgba(255,30,45,.75),0 0 3cqw .6cqw rgba(220,10,30,.45)}
+.barglow.g{box-shadow:0 0 1.3cqw .3cqw rgba(30,255,130,.9),0 0 4.2cqw 1cqw rgba(0,230,100,.55)}
+
+/* ---------- selector (label over the original plaque) ---------- */
+#plaqueMask{left:35.2%;width:29.6%;top:90.4%;height:2.95%;pointer-events:none;background:#020202;box-shadow:0 0 1cqw .8cqw #020202}
+#label{left:0;width:100%;top:90.75%;height:2.6%;display:flex;align-items:center;justify-content:center;pointer-events:none;
+  font-family:"Fraktur","UnifrakturCook","UnifrakturMaguntia",serif;font-weight:700;font-size:4.65cqw;line-height:1;white-space:nowrap;letter-spacing:.02em;
+  background:linear-gradient(180deg,#f4f2ee 0%,#c9c7c3 38%,#8d8b88 62%,#d6d4d0 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 .15cqw .15cqw rgba(0,0,0,.9)) drop-shadow(0 0 .5cqw rgba(255,255,255,.18))}
+#labelWrap{left:0;width:100%;top:91.55%;height:2.6%;pointer-events:none}
+#picker{position:absolute;left:36%;width:28%;top:89.6%;height:5.3%;opacity:0;font-size:16px;border:0;background:transparent;color:transparent;-webkit-appearance:none;appearance:none;z-index:3}
+.step{position:absolute;top:89.8%;height:5.4%;background:transparent;border:0;padding:0;z-index:3;cursor:pointer}
+#dec{left:22.5%;width:13%}#inc{left:64.5%;width:13%}
+.step:active::after{content:"";position:absolute;left:50%;top:50%;width:6cqw;height:6cqw;margin:-3cqw;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.28),transparent 70%)}
+
+/* ---------- pause button ---------- */
+#pause{left:79.4%;top:90.3%;width:12.4%;aspect-ratio:1;border:0;padding:0;border-radius:50%;background:transparent;z-index:3;cursor:pointer}
+#pauseMask{left:81.6%;top:90.35%;width:8.45%;aspect-ratio:1;border-radius:50%;pointer-events:none;background:radial-gradient(circle,#2a070c 0%,#1a0509 45%,#0a0203 80%,rgba(8,2,3,0) 100%)}
+#pauseIcon{left:81.6%;top:90.35%;width:8.45%;aspect-ratio:1;pointer-events:none;display:flex;align-items:center;justify-content:center}
+#pauseIcon i{display:block;width:1.15cqw;height:4.1cqw;margin:0 .55cqw;border-radius:.2cqw;background:linear-gradient(90deg,#8d8b88,#f0eeea 45%,#a7a5a1);box-shadow:0 .2cqw .3cqw rgba(0,0,0,.8),0 0 .8cqw rgba(255,255,255,.12)}
+#pauseIcon.paused i{display:none}
+#pauseIcon.paused::before{content:"";width:0;height:0;margin-left:.9cqw;border-left:3.7cqw solid #e2e0dc;border-top:2.3cqw solid transparent;border-bottom:2.3cqw solid transparent;filter:drop-shadow(0 .2cqw .2cqw #000)}
+#pause:active ~ #pauseIcon{transform:scale(.92)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<main id="stage" aria-label="XVI — The Sixteen Watches">
+  <div id="wins"></div>
+
+  <div id="plaqueMask" class="abs"></div>
+  <div id="label" class="abs" aria-hidden="true">90 Seconds</div>
+  <button id="dec" class="step" aria-label="Shorter interval"></button>
+  <select id="picker" aria-label="Interval length"></select>
+  <button id="inc" class="step" aria-label="Longer interval"></button>
+
+  <div id="pauseMask" class="abs"></div>
+  <button id="pause" class="abs" aria-label="Pause timers"></button>
+  <div id="pauseIcon" class="abs"><i></i><i></i></div>
+</main>
+
+<script>
+(() => {
+'use strict';
+/* ================= Geometry (pixels of the 852×1846 artwork → converted to %) ================= */
+const W = 852, H = 1846;
+const COL_X = [[116,144],[318,347],[513,542],[711,741]];          // inner bar x-range per column
+const ROW_Y = [[476,619],[803,940],[1129,1269],[1454,1598]];       // inner bar y-range per row
+const HALO = {w:230, h:350, dy:-30};                                // glow box around each window, centred on the bar
+const pc = (v,t) => (v/t*100).toFixed(4) + '%';
+
+
+/* ================= Fit artwork inside the safe area, centred ================= */
+const probe = document.createElement('div');
+probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);visibility:hidden';
+document.body.appendChild(probe);
+const TOP_EXTRA = 6, BOTTOM_EXTRA = 2;                      // px of breathing room; tweak here if needed
+function fit() {
+  const cs = getComputedStyle(probe);
+  const top = (parseFloat(cs.paddingTop) || 0) + TOP_EXTRA, bot = (parseFloat(cs.paddingBottom) || 0) + BOTTOM_EXTRA;
+  const vv = window.visualViewport, vw = vv ? vv.width : innerWidth, vh = vv ? vv.height : innerHeight;
+  const availH = Math.max(100, vh - top - bot);
+  let h = availH, w = h * W / H;
+  if (w > vw) { w = vw; h = w * H / W; }
+  const root = document.documentElement.style;
+  root.setProperty('--sw', w.toFixed(2) + 'px'); root.setProperty('--sh', h.toFixed(2) + 'px');
+  document.body.style.setProperty('--pt', top + 'px'); document.body.style.setProperty('--pb', bot + 'px');
+}
+fit(); addEventListener('resize', fit); addEventListener('orientationchange', fit);
+if (window.visualViewport) visualViewport.addEventListener('resize', fit);
+
+/* ================= Build the 16 overlays ================= */
+const wins = document.getElementById('wins');
+const bars = [];
+for (let i = 0; i < 16; i++) {
+  const [x0,x1] = COL_X[i % 4], [y0,y1] = ROW_Y[(i / 4) | 0];
+  const cx = (x0+x1)/2, cy = (y0+y1)/2;
+
+  const win = document.createElement('div');
+  win.className = 'win';
+  win.style.cssText = `left:${pc(cx-HALO.w/2,W)};top:${pc(cy+HALO.dy-HALO.h/2,H)};width:${pc(HALO.w,W)};height:${pc(HALO.h,H)}`;
+  win.innerHTML = '<div class="halo g"></div><div class="halo r"></div>';
+  wins.appendChild(win);
+
+  const wrap = document.createElement('div');
+  wrap.className = 'barwrap';
+  wrap.style.cssText = `left:${pc(x0,W)};top:${pc(y0,H)};width:${pc(x1-x0,W)};height:${pc(y1-y0,H)};pointer-events:none`;
+  wrap.innerHTML = '<div class="barglow r"></div><div class="barglow g"></div>' +
+    '<div class="bar" style="inset:0"><div class="lit"></div><div class="fill"><div class="tint hot"></div><div class="tint g"></div></div></div>';
+  wins.appendChild(wrap);
+
+  bars.push({
+    haloG: win.children[0], haloR: win.children[1],
+    glowR: wrap.children[0], glowG: wrap.children[1],
+    fill: wrap.querySelector('.fill'), tintHot: wrap.querySelector('.tint.hot'), tintG: wrap.querySelector('.tint.g'), lit: wrap.querySelector('.lit'),
+    last: {p:-1,g:-1,r:-1,run:-1}
+  });
+}
+
+/* ================= State & shared master clock ================= */
+const picker = document.getElementById('picker'), label = document.getElementById('label');
+const pauseBtn = document.getElementById('pause'), pauseIcon = document.getElementById('pauseIcon');
+for (let s = 15; s <= 300; s += 15) {
+  const o = document.createElement('option'); o.value = s; o.textContent = s + ' Seconds'; picker.appendChild(o);
+}
+let interval = 90, t0 = performance.now(), paused = false, pausedAt = 0, raf = 0;
+picker.value = 90;
+const GREEN_FADE = 2.2, RED_RAMP = 2.0;                    // seconds
+
+const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
+const smooth = v => v*v*(3-2*v);
+const now = () => (paused ? pausedAt : performance.now());
+
+function frame() {
+  const t = (now() - t0) / 1000;                           // one clock for all sixteen watches
+  const step = interval / 16;
+  for (let i = 0; i < 16; i++) {
+    const b = bars[i], local = t - i*step;
+    let p = 0, g = 0, r = 0, run = 0;
+    if (local >= 0) {
+      run = 1;
+      const phase = local % interval;
+      p = phase / interval;
+      g = 1 - clamp01(phase / GREEN_FADE);                 // green flash at start
+      g = g*g;
+      r = smooth(clamp01((phase - (interval - RED_RAMP)) / RED_RAMP));   // red flash at completion
+    }
+    const L = b.last;
+    if (Math.abs(p - L.p) > 0.0002 || L.run !== run) {
+      b.fill.style.transform = `translate3d(0,${((1-p)*100).toFixed(3)}%,0)`;
+      b.glowR.style.opacity = run ? (0.25 + 0.55*p).toFixed(3) : 0;   // red glow grows as the bar fills
+      L.p = p; L.run = run;
+    }
+    if (Math.abs(g - L.g) > 0.004 || (g === 0) !== (L.g === 0)) {
+      const gg = g.toFixed(3);
+      b.tintG.style.opacity = gg; b.lit.style.opacity = (g*0.8).toFixed(3); b.glowG.style.opacity = gg; b.haloG.style.opacity = g.toFixed(3);
+      L.g = g;
+    }
+    if (Math.abs(r - L.r) > 0.004 || (r === 0) !== (L.r === 0)) {
+      const rr = r.toFixed(3);
+      b.tintHot.style.opacity = rr; b.haloR.style.opacity = (r*0.8).toFixed(3);
+      if (r > 0) b.glowR.style.opacity = (0.8 + 0.2*r).toFixed(3);
+      L.r = r;
+    }
+  }
+  if (!paused) raf = requestAnimationFrame(frame);
+}
+function start() { cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); }
+
+/* ================= Controls ================= */
+function setInterval_(s) {
+  s = Math.min(300, Math.max(15, s));
+  interval = s; picker.value = s; label.textContent = s + ' Seconds';
+  t0 = performance.now(); pausedAt = t0;                    // clean restart of the whole sequence
+  bars.forEach(b => b.last = {p:-1,g:-1,r:-1,run:-1});
+  if (paused) frame(); else start();
+}
+picker.addEventListener('change', () => setInterval_(+picker.value));
+document.getElementById('dec').addEventListener('click', () => setInterval_(interval - 15));
+document.getElementById('inc').addEventListener('click', () => setInterval_(interval + 15));
+
+function togglePause() {
+  if (!paused) {
+    paused = true; pausedAt = performance.now(); cancelAnimationFrame(raf);
+    pauseIcon.classList.add('paused'); pauseBtn.setAttribute('aria-label','Resume timers');
+  } else {
+    t0 += performance.now() - pausedAt; paused = false;
+    pauseIcon.classList.remove('paused'); pauseBtn.setAttribute('aria-label','Pause timers');
+    start();
+  }
+}
+pauseBtn.addEventListener('click', togglePause);
+
+/* ================= Keep awake (where iOS allows) ================= */
+let lock = null;
+async function wake() {
+  try { if ('wakeLock' in navigator && document.visibilityState === 'visible') {
+    lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => lock = null); } } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') { wake(); if (!paused) start(); }
+});
+document.addEventListener('pointerdown', () => { if (!lock) wake(); }, {passive:true});
+// block pinch / double-tap zoom on iOS
+['gesturestart','gesturechange','gestureend'].forEach(e => document.addEventListener(e, ev => ev.preventDefault()));
+document.addEventListener('touchmove', ev => ev.preventDefault(), {passive:false});
+
+/* ================= Boot: start immediately ================= */
+wake(); start();
+if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
+window.__xvi = {setInterval: setInterval_, togglePause, get state(){return {interval, paused, t:(now()-t0)/1000}}, bars, setT(t){t0=now()-t*1000; if(paused)frame();}};
+})();
+</script>
+</body>
+</html>
