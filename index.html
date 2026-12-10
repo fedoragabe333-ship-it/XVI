@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="XVI">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=4">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="preload" href="assets/background.webp" as="image">
 <link rel="preload" href="fonts/KaTeX_Fraktur-Bold.woff2" as="font" type="font/woff2" crossorigin>
@@ -18,7 +18,7 @@
 @font-face{font-family:"Fraktur";src:url("fonts/KaTeX_Fraktur-Bold.woff2") format("woff2");font-weight:700;font-display:block}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 html,body{margin:0;height:100%;overflow:hidden;background:#000;overscroll-behavior:none;touch-action:manipulation}
-body{position:fixed;inset:0;display:flex;justify-content:center;align-items:center;padding:var(--pt,0px) 0 var(--pb,0px)}
+body{position:fixed;inset:0;display:flex;justify-content:center;align-items:flex-start;padding:var(--pt,0px) 0 var(--pb,0px)}
 
 /* The stage keeps the artwork's exact 852:1846 proportions. Everything inside is positioned in
    percentages of the stage, so overlays and image can never drift apart. */
@@ -107,17 +107,26 @@ const pc = (v,t) => (v/t*100).toFixed(4) + '%';
 const probe = document.createElement('div');
 probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);visibility:hidden';
 document.body.appendChild(probe);
-const TOP_EXTRA = 6, BOTTOM_EXTRA = 2;                      // px of breathing room; tweak here if needed
+const TITLE_TOP = 80;          // artwork row where the "XVI" lettering begins
+const ISLAND_GAP = -8;         // px kept clear between the status bar / island and the title
+const MAX_CROP = 0.04;         // fraction of the artwork's bottom edge that may run off-screen
 function fit() {
   const cs = getComputedStyle(probe);
-  const top = (parseFloat(cs.paddingTop) || 0) + TOP_EXTRA, bot = (parseFloat(cs.paddingBottom) || 0) + BOTTOM_EXTRA;
+  const safeTop = parseFloat(cs.paddingTop) || 0;
   const vv = window.visualViewport, vw = vv ? vv.width : innerWidth, vh = vv ? vv.height : innerHeight;
-  const availH = Math.max(100, vh - top - bot);
-  let h = availH, w = h * W / H;
-  if (w > vw) { w = vw; h = w * H / W; }
+  // Prefer filling the full screen width; push down just enough that the title clears the island.
+  let w = vw, h = w * H / W;
+  let d = Math.max(0, safeTop + ISLAND_GAP - TITLE_TOP * w / W);
+  if (d + h * (1 - MAX_CROP) > vh) {                 // too tall (e.g. Safari with toolbars): shrink to fit
+    for (let k = 0; k < 4; k++) {
+      h = (vh - d) / (1 - MAX_CROP); w = h * W / H;
+      d = Math.max(0, safeTop + ISLAND_GAP - TITLE_TOP * w / W);
+    }
+    h = Math.min(h, vh - d); w = h * W / H;          // never crop when shrinking
+  }
   const root = document.documentElement.style;
   root.setProperty('--sw', w.toFixed(2) + 'px'); root.setProperty('--sh', h.toFixed(2) + 'px');
-  document.body.style.setProperty('--pt', top + 'px'); document.body.style.setProperty('--pb', bot + 'px');
+  document.body.style.setProperty('--pt', d.toFixed(2) + 'px'); document.body.style.setProperty('--pb', '0px');
 }
 fit(); addEventListener('resize', fit); addEventListener('orientationchange', fit);
 if (window.visualViewport) visualViewport.addEventListener('resize', fit);
