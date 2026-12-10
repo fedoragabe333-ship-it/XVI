@@ -67,9 +67,9 @@ body{position:fixed;inset:0;display:flex;justify-content:center;align-items:flex
 .step:active::after{content:"";position:absolute;left:50%;top:50%;width:6cqw;height:6cqw;margin:-3cqw;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.28),transparent 70%)}
 
 /* ---------- pause button ---------- */
-#pause{left:79.4%;top:90.3%;width:12.4%;aspect-ratio:1;border:0;padding:0;border-radius:50%;background:transparent;z-index:3;cursor:pointer}
-#pauseMask{left:81.6%;top:90.35%;width:8.45%;aspect-ratio:1;border-radius:50%;pointer-events:none;background:radial-gradient(circle,#2a070c 0%,#1a0509 45%,#0a0203 80%,rgba(8,2,3,0) 100%)}
-#pauseIcon{left:81.6%;top:90.35%;width:8.45%;aspect-ratio:1;pointer-events:none;display:flex;align-items:center;justify-content:center}
+#pause{left:79.4%;top:90.3%;width:12.4%;height:5.74%;border:0;padding:0;border-radius:50%;background:transparent;z-index:3;cursor:pointer}
+#pauseMask{left:81.6%;top:90.35%;width:8.45%;height:3.95%;border-radius:50%;pointer-events:none;background:radial-gradient(circle,#2a070c 0%,#1a0509 45%,#0a0203 80%,rgba(8,2,3,0) 100%)}
+#pauseIcon{left:81.6%;top:90.35%;width:8.45%;height:3.95%;pointer-events:none;display:flex;align-items:center;justify-content:center}
 #pauseIcon i{display:block;width:1.15cqw;height:4.1cqw;margin:0 .55cqw;border-radius:.2cqw;background:linear-gradient(90deg,#8d8b88,#f0eeea 45%,#a7a5a1);box-shadow:0 .2cqw .3cqw rgba(0,0,0,.8),0 0 .8cqw rgba(255,255,255,.12)}
 #pauseIcon.paused i{display:none}
 #pauseIcon.paused::before{content:"";width:0;height:0;margin-left:.9cqw;border-left:3.7cqw solid #e2e0dc;border-top:2.3cqw solid transparent;border-bottom:2.3cqw solid transparent;filter:drop-shadow(0 .2cqw .2cqw #000)}
@@ -107,9 +107,10 @@ const pc = (v,t) => (v/t*100).toFixed(4) + '%';
 const probe = document.createElement('div');
 probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);visibility:hidden';
 document.body.appendChild(probe);
+const MAX_STRETCH = 1.18;      // max horizontal stretch vs the artwork's true proportions (1 = never distort)
 const BOTTOM_PAD = 3;          // px kept free at the bottom of the visible area
 const TITLE_TOP = 80;          // artwork row where the "XVI" lettering begins
-const TITLE_GAP = 10;          // px between the safe-area top (status bar / island / iOS edge fade) and the title
+const TITLE_GAP = 24;          // px between the safe-area top (status bar / island / iOS edge fade) and the title
 function fit() {
   const cs = getComputedStyle(probe);
   const safeTop = parseFloat(cs.paddingTop) || 0;
@@ -121,8 +122,8 @@ function fit() {
   // Whole image stays inside the visible area (bottom cross never cropped); title top lands at `top`.
   let h = (vh - top) / (1 - k);
   if (top - k * h < 0) h = vh;                       // no inset to respect: simply fill the height
-  let w = h * W / H;
-  if (w > vw) { w = vw; h = w * H / W; }
+  let w = Math.min(vw, h * W / H * MAX_STRETCH);     // widen the artwork (slightly) to use the full width
+  if (w > vw) w = vw;
   const d = Math.max(0, top - k * h);
   const root = document.documentElement.style;
   root.setProperty('--sw', w.toFixed(2) + 'px'); root.setProperty('--sh', h.toFixed(2) + 'px');
