@@ -108,22 +108,29 @@ const probe = document.createElement('div');
 probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);visibility:hidden';
 document.body.appendChild(probe);
 const TITLE_TOP = 80;          // artwork row where the "XVI" lettering begins
-const ISLAND_GAP = -8;         // px kept clear between the status bar / island and the title
-const MAX_CROP = 0.04;         // fraction of the artwork's bottom edge that may run off-screen
+const TITLE_GAP = 8;           // px between the safe-area top (status bar / island / iOS edge fade) and the title
+// extra probes so we measure the real screen height even if visualViewport under-reports it in a Home Screen app
+const full = document.createElement('div');
+full.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:100lvh;visibility:hidden;pointer-events:none';
+document.body.appendChild(full);
+const full2 = document.createElement('div');
+full2.style.cssText = 'position:fixed;inset:0;visibility:hidden;pointer-events:none';
+document.body.appendChild(full2);
 function fit() {
   const cs = getComputedStyle(probe);
   const safeTop = parseFloat(cs.paddingTop) || 0;
-  const vv = window.visualViewport, vw = vv ? vv.width : innerWidth, vh = vv ? vv.height : innerHeight;
-  // Prefer filling the full screen width; push down just enough that the title clears the island.
-  let w = vw, h = w * H / W;
-  let d = Math.max(0, safeTop + ISLAND_GAP - TITLE_TOP * w / W);
-  if (d + h * (1 - MAX_CROP) > vh) {                 // too tall (e.g. Safari with toolbars): shrink to fit
-    for (let k = 0; k < 4; k++) {
-      h = (vh - d) / (1 - MAX_CROP); w = h * W / H;
-      d = Math.max(0, safeTop + ISLAND_GAP - TITLE_TOP * w / W);
-    }
-    h = Math.min(h, vh - d); w = h * W / H;          // never crop when shrinking
-  }
+  const vv = window.visualViewport;
+  const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  const vw = Math.max(vv ? vv.width : 0, innerWidth, full2.clientWidth);
+  let vh = Math.max(vv ? vv.height : 0, innerHeight, full.clientHeight, full2.clientHeight);
+  if (standalone && screen.height > vh && screen.width === Math.round(vw)) vh = screen.height;
+  const k = TITLE_TOP / H, top = safeTop + TITLE_GAP;
+  // Whole image stays on screen (bottom cross never cropped). Title top lands at `top`.
+  let h = (vh - top) / (1 - k);
+  if (top - k * h < 0) h = vh;                       // no inset to respect: simply fill the height
+  let w = h * W / H;
+  if (w > vw) { w = vw; h = w * H / W; }
+  const d = Math.max(0, top - k * h);
   const root = document.documentElement.style;
   root.setProperty('--sw', w.toFixed(2) + 'px'); root.setProperty('--sh', h.toFixed(2) + 'px');
   document.body.style.setProperty('--pt', d.toFixed(2) + 'px'); document.body.style.setProperty('--pb', '0px');
