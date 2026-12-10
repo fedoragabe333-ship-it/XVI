@@ -107,25 +107,18 @@ const pc = (v,t) => (v/t*100).toFixed(4) + '%';
 const probe = document.createElement('div');
 probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);visibility:hidden';
 document.body.appendChild(probe);
+const BOTTOM_PAD = 3;          // px kept free at the bottom of the visible area
 const TITLE_TOP = 80;          // artwork row where the "XVI" lettering begins
-const TITLE_GAP = 8;           // px between the safe-area top (status bar / island / iOS edge fade) and the title
-// extra probes so we measure the real screen height even if visualViewport under-reports it in a Home Screen app
-const full = document.createElement('div');
-full.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:100lvh;visibility:hidden;pointer-events:none';
-document.body.appendChild(full);
-const full2 = document.createElement('div');
-full2.style.cssText = 'position:fixed;inset:0;visibility:hidden;pointer-events:none';
-document.body.appendChild(full2);
+const TITLE_GAP = 10;          // px between the safe-area top (status bar / island / iOS edge fade) and the title
 function fit() {
   const cs = getComputedStyle(probe);
   const safeTop = parseFloat(cs.paddingTop) || 0;
   const vv = window.visualViewport;
-  const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
-  const vw = Math.max(vv ? vv.width : 0, innerWidth, full2.clientWidth);
-  let vh = Math.max(vv ? vv.height : 0, innerHeight, full.clientHeight, full2.clientHeight);
-  if (standalone && screen.height > vh && screen.width === Math.round(vw)) vh = screen.height;
+  // The *visible* page area (what the web view actually shows) - never assume the physical screen height.
+  const vw = vv ? vv.width : innerWidth;
+  const vh = (vv ? vv.height : innerHeight) - BOTTOM_PAD;
   const k = TITLE_TOP / H, top = safeTop + TITLE_GAP;
-  // Whole image stays on screen (bottom cross never cropped). Title top lands at `top`.
+  // Whole image stays inside the visible area (bottom cross never cropped); title top lands at `top`.
   let h = (vh - top) / (1 - k);
   if (top - k * h < 0) h = vh;                       // no inset to respect: simply fill the height
   let w = h * W / H;
